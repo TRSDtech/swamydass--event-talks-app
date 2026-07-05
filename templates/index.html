@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Hub & Tweet Share</title>
+    <meta name="description" content="An interactive Google Cloud BigQuery release notes dashboard featuring real-time RSS updates, keyword search, category filtering, and direct Twitter sharing integration.">
+    
+    <!-- Google Fonts & Symbols -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Symbols:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+    
+    <!-- Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Navigation Header -->
+        <header class="app-header">
+            <div class="header-logo">
+                <svg class="bq-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#bqGradient)"/>
+                    <path d="M2 17L12 22L22 17M2 12L12 17L22 12" stroke="url(#bqGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <defs>
+                        <linearGradient id="bqGradient" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#4285F4"/>
+                            <stop offset="0.5" stop-color="#A142F4"/>
+                            <stop offset="1" stop-color="#EA4335"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <h1 id="app-title">BigQuery <span class="gradient-text">Release Notes</span></h1>
+            </div>
+            
+            <div class="header-actions">
+                <button id="btn-refresh" class="btn btn-primary" title="Fetch latest updates from RSS feed">
+                    <span id="refresh-icon" class="google-symbols">sync</span>
+                    <span id="refresh-text">Refresh Feed</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats Overview Widgets -->
+        <section class="stats-overview" aria-label="Statistics Summary">
+            <div class="stat-card" id="stat-total">
+                <div class="stat-info">
+                    <span class="stat-label">Total Updates</span>
+                    <span class="stat-value" id="val-total">-</span>
+                </div>
+                <span class="stat-icon google-symbols font-blue">analytics</span>
+            </div>
+            <div class="stat-card" id="stat-features">
+                <div class="stat-info">
+                    <span class="stat-label">Features</span>
+                    <span class="stat-value" id="val-features">-</span>
+                </div>
+                <span class="stat-icon google-symbols font-green">grade</span>
+            </div>
+            <div class="stat-card" id="stat-changes">
+                <div class="stat-info">
+                    <span class="stat-label">Changes</span>
+                    <span class="stat-value" id="val-changes">-</span>
+                </div>
+                <span class="stat-icon google-symbols font-orange">swap_horiz</span>
+            </div>
+            <div class="stat-card" id="stat-announcements">
+                <div class="stat-info">
+                    <span class="stat-label">Announcements</span>
+                    <span class="stat-value" id="val-announcements">-</span>
+                </div>
+                <span class="stat-icon google-symbols font-purple">campaign</span>
+            </div>
+        </section>
+
+        <!-- Main Dashboard Layout -->
+        <main class="main-content">
+            <!-- Feed Section -->
+            <section class="feed-section" aria-label="Releases Feed">
+                <!-- Filter Bar -->
+                <div class="filter-bar">
+                    <div class="search-box">
+                        <span class="search-icon google-symbols">search</span>
+                        <input type="text" id="search-input" placeholder="Search release notes by keywords (e.g. ML, Vector, Connected Sheets)..." aria-label="Search release notes">
+                        <button id="btn-clear-search" class="clear-search-btn google-symbols" style="display: none;">close</button>
+                    </div>
+                    
+                    <div class="category-filters" id="category-filter-container">
+                        <button class="filter-tab active" data-category="all" id="filter-all">All</button>
+                        <button class="filter-tab" data-category="Feature" id="filter-features">Features</button>
+                        <button class="filter-tab" data-category="Change" id="filter-changes">Changes</button>
+                        <button class="filter-tab" data-category="Announcement" id="filter-announcements">Announcements</button>
+                        <button class="filter-tab" data-category="Deprecation" id="filter-deprecations">Deprecations</button>
+                    </div>
+                </div>
+
+                <!-- Feed Updates Timeline -->
+                <div class="updates-timeline" id="updates-timeline">
+                    <!-- Loading skeleton state -->
+                    <div class="loading-skeleton">
+                        <div class="skeleton-card"></div>
+                        <div class="skeleton-card"></div>
+                        <div class="skeleton-card"></div>
+                    </div>
+                </div>
+                
+                <!-- Empty State -->
+                <div class="empty-state" id="empty-state" style="display: none;">
+                    <span class="empty-icon google-symbols">search_off</span>
+                    <h2>No updates matched your filters</h2>
+                    <p>Try clearing your search query or choosing another category.</p>
+                    <button class="btn btn-secondary" id="btn-clear-filters">Reset Filters</button>
+                </div>
+            </section>
+
+            <!-- Tweet Composer Sidebar -->
+            <aside class="composer-sidebar" aria-label="Tweet Composer Panel">
+                <div class="composer-sticky-card">
+                    <div class="composer-header">
+                        <h2 class="composer-title">
+                            <span class="google-symbols font-blue">quick_reference_all</span>
+                            Tweet Composer
+                        </h2>
+                        <span class="composer-subtitle">Compose a tweet from selected updates</span>
+                    </div>
+
+                    <div class="composer-body">
+                        <!-- Select Prompt/Preview -->
+                        <div id="composer-empty-tip" class="composer-tip">
+                            <span class="google-symbols font-orange">info</span>
+                            <p>Click on any update card in the feed to select it and start composing your Tweet.</p>
+                        </div>
+
+                        <div id="composer-active-area" style="display: none;">
+                            <div class="composer-source-meta">
+                                <span class="badge" id="composer-badge">Feature</span>
+                                <span class="composer-date" id="composer-date">July 01, 2026</span>
+                            </div>
+
+                            <div class="textarea-wrapper">
+                                <textarea id="tweet-textarea" rows="7" placeholder="Write your tweet here..." maxlength="280"></textarea>
+                                <div class="character-counter">
+                                    <svg class="char-progress" viewBox="0 0 36 36">
+                                        <path class="char-progress-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                        <path class="char-progress-bar" id="char-progress-bar" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                    </svg>
+                                    <span id="char-count">280</span>
+                                </div>
+                            </div>
+
+                            <!-- Formatting Options & Hashtags -->
+                            <div class="hashtag-selector">
+                                <span class="section-label">Quick Hashtags</span>
+                                <div class="hashtag-chips">
+                                    <button class="hashtag-chip active" data-tag="#BigQuery">#BigQuery</button>
+                                    <button class="hashtag-chip active" data-tag="#GoogleCloud">#GoogleCloud</button>
+                                    <button class="hashtag-chip" data-tag="#GCP">#GCP</button>
+                                    <button class="hashtag-chip" data-tag="#DataAnalytics">#DataAnalytics</button>
+                                </div>
+                            </div>
+                            
+                            <!-- Share Options -->
+                            <div class="share-actions">
+                                <button class="btn btn-secondary btn-full" id="btn-copy-tweet">
+                                    <span class="google-symbols">content_copy</span>
+                                    Copy Text
+                                </button>
+                                <button class="btn btn-tweet btn-full" id="btn-publish-tweet">
+                                    <!-- Custom simple SVG for X / Twitter logo -->
+                                    <svg class="x-logo-svg" viewBox="0 0 24 24" fill="currentColor">
+                                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                                    </svg>
+                                    Post on X
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Composer Footer -->
+                    <div class="composer-footer">
+                        <span class="composer-footer-text">BigQuery Release Notes Feed Dashboard</span>
+                    </div>
+                </div>
+            </aside>
+        </main>
+        
+        <!-- Toast Notification -->
+        <div class="toast-container" id="toast-container"></div>
+    </div>
+    
+    <!-- Script -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
